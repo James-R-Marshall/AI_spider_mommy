@@ -297,9 +297,13 @@ class SpiderSpine:
         if provider == "claude_cli":
             cli = self._find_claude_cli(cfg)
             max_turns = str(int(cfg.get("claude_max_turns", 12)))
+            cmd = [cli, "-p", composed, "--max-turns", max_turns]
+            allowed = [str(t).strip() for t in (cfg.get("claude_allowed_tools") or []) if str(t).strip()]
+            if allowed:
+                cmd.extend(["--allowedTools", ",".join(allowed)])
             proc = await asyncio.to_thread(
                 subprocess.run,
-                [cli, "-p", composed, "--max-turns", max_turns],
+                cmd,
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,

@@ -111,7 +111,23 @@ def render_hub_html() -> str:
         <option value="anthropic_api">Anthropic API Key (Vault)</option>
         <option value="gemini_api">Gemini API Key (Vault)</option>
       </select>
-      <button onclick="saveProvider()">Save Default AI Spine Provider</button>
+
+      <div class="muted" style="margin:8px 0 6px;">Claude MCP Tool Allow-List (<code>--allowedTools</code> for headless Spiderling calls):</div>
+      <div id="mcpChecks" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:0.84rem;">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="mcp__claude_ai_Gmail__*" style="width:auto;margin:0;"> Gmail</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="mcp__claude_ai_Google_Calendar__*" style="width:auto;margin:0;"> Google Calendar</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="mcp__claude_ai_Google_Drive__*" style="width:auto;margin:0;"> Google Drive</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="mcp__claude_ai_Google_Docs__*" style="width:auto;margin:0;"> Google Docs</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="mcp__claude_ai_Google_Sheets__*" style="width:auto;margin:0;"> Google Sheets</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="mcp__claude_ai_Google_Slides__*" style="width:auto;margin:0;"> Google Slides</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="WebSearch" style="width:auto;margin:0;"> WebSearch</label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" class="mcp-cb" value="WebFetch" style="width:auto;margin:0;"> WebFetch</label>
+      </div>
+      <input id="extraTools" placeholder="Extra allowed tools (comma-separated, optional)">
+      <label style="display:flex;align-items:center;gap:6px;font-size:0.82rem;color:var(--muted);margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="syncGlobalClaude" style="width:auto;margin:0;"> Also sync MCP allow-list to global <code>~/.claude/settings.json</code>
+      </label>
+      <button onclick="saveProvider()">Save AI Provider &amp; Tool Permissions</button>
 
       <hr style="border:0;border-top:1px solid var(--border);margin:16px 0;">
       <div class="muted">Test Central AI Spine directly (<code>POST /api/v1/ai/chat</code>):</div>
@@ -142,6 +158,7 @@ def render_hub_html() -> str:
 
 <script>
 let currentLogId = null;
+let settingsLoadedOnce = false;
 
 async function api(path, opts) {
   const r = await fetch(path, opts);
@@ -151,14 +168,25 @@ async function api(path, opts) {
 }
 
 async function refreshAll() {
-  const [h, svcs, cat, evs] = await Promise.all([
+  const [h, svcs, cat, evs, cfg] = await Promise.all([
     api('/api/v1/health'),
     api('/api/v1/services'),
     api('/api/v1/catalog'),
-    api('/api/v1/events')
+    api('/api/v1/events'),
+    api('/api/v1/settings')
   ]);
 
-  document.getElementById('provSelect').value = h.default_provider;
+  if (!settingsLoadedOnce) {
+    document.getElementById('provSelect').value = cfg.default_provider || h.default_provider;
+    const allowed = cfg.claude_allowed_tools || [];
+    const known = new Set();
+    document.querySelectorAll('.mcp-cb').forEach(cb => {
+      known.add(cb.value);
+      cb.checked = allowed.includes(cb.value);
+    });
+    document.getElementById('extraTools').value = allowed.filter(x => !known.has(x)).join(', ');
+    settingsLoadedOnce = true;
+  }
   document.getElementById('topBadges').innerHTML = `
     <div class="badge"><span class="dot ok"></span>Spine Online (${h.default_provider})</div>
     <div class="badge">Tailscale: <b>${h.tailscale_ip}:${h.port}</b></div>
@@ -267,11 +295,17 @@ async function viewLogs(id) {
 
 async function saveProvider() {
   const default_provider = document.getElementById('provSelect').value;
+  const checked = Array.from(document.querySelectorAll('.mcp-cb:checked')).map(cb => cb.value);
+  const extra = document.getElementById('extraTools').value.split(',').map(s => s.trim()).filter(Boolean);
+  const claude_allowed_tools = [...checked, ...extra];
+  const sync_global_claude = document.getElementById('syncGlobalClaude').checked;
   await api('/api/v1/settings', {
     method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({default_provider})
+    body: JSON.stringify({default_provider, claude_allowed_tools, sync_global_claude})
   });
+  settingsLoadedOnce = false;
   await refreshAll();
+  document.getElementById('spineOut').textContent = `Saved provider (${default_provider}) + ${claude_allowed_tools.length} allowed tool rule(s).`;
 }
 
 async function testSpine() {

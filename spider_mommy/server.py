@@ -1,6 +1,7 @@
 """FastAPI Server for AI_spider_mommy (`server.py`)."""
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,9 @@ class InstallServiceRequest(BaseModel):
 
 class SettingsUpdateRequest(BaseModel):
     default_provider: str | None = None
+    claude_max_turns: int | None = None
+    claude_allowed_tools: list[str] | None = None
+    sync_global_claude: bool = False
     ollama_url: str | None = None
     ollama_model: str | None = None
     auto_restart: bool | None = None
@@ -256,6 +260,30 @@ async def api_update_settings(body: SettingsUpdateRequest) -> dict[str, Any]:
     cfg = load_settings()
     if body.default_provider:
         cfg["default_provider"] = body.default_provider
+    if body.claude_max_turns is not None:
+        cfg["claude_max_turns"] = max(1, min(50, int(body.claude_max_turns)))
+    if body.claude_allowed_tools is not None:
+        cleaned = []
+        for item in body.claude_allowed_tools:
+            for part in str(item).split(","):
+                p = part.strip()
+                if p and p not in cleaned:
+                    cleaned.append(p)
+        cfg["claude_allowed_tools"] = cleaned
+        if body.sync_global_claude:
+            claude_cfg_path = Path.home() / ".claude" / "settings.json"
+            try:
+                claude_cfg_path.parent.mkdir(parents=True, exist_ok=True)
+                c_data = json.loads(claude_cfg_path.read_text(encoding="utf-8")) if claude_cfg_path.is_file() else {}
+                perms = c_data.setdefault("permissions", {})
+                existing = [x for x in perms.get("allow", []) if not str(x).startswith("mcp__claude_ai_")]
+                for p in cleaned:
+                    if p not in existing:
+                        existing.append(p)
+                perms["allow"] = existing
+                claude_cfg_path.write_text(json.dumps(c_data, indent=2) + "\n", encoding="utf-8")
+            except Exception:
+                pass
     if body.ollama_url is not None:
         cfg["ollama_url"] = body.ollama_url
     if body.ollama_model is not None:

@@ -87,6 +87,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "port": 8790,
     "default_provider": "claude_cli",
     "claude_max_turns": 12,
+    "claude_allowed_tools": [],
     "whisper_model": "base.en",
     "whisper_device": "cpu",
     "claude_cli_path": "",
@@ -106,7 +107,7 @@ def load_settings() -> dict[str, Any]:
     merged = dict(DEFAULT_SETTINGS)
     if SETTINGS_PATH.is_file():
         try:
-            merged.update(json.loads(SETTINGS_PATH.read_text(encoding="utf-8")))
+            merged.update(json.loads(SETTINGS_PATH.read_text(encoding="utf-8-sig")))
         except Exception:
             pass
     else:
@@ -121,7 +122,7 @@ def save_settings(cfg: dict[str, Any]) -> None:
 def load_vault() -> dict[str, dict[str, str]]:
     if VAULT_PATH.is_file():
         try:
-            return json.loads(VAULT_PATH.read_text(encoding="utf-8"))
+            return json.loads(VAULT_PATH.read_text(encoding="utf-8-sig"))
         except Exception:
             return {}
     return {}
