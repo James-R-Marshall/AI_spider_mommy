@@ -182,9 +182,14 @@ class SpiderSpine:
                 samples: list[int] = []
                 for b64 in adpcm_b64:
                     samples.extend(decode_adpcm_block(base64.b64decode(b64)))
-                if len(samples) < 1600:
+                if len(samples) < 800:
                     return ""
                 arr8 = np.array(samples, dtype=np.float32) / 32768.0
+                # Remove DC offset & normalize peak to 0.85 so quiet wrist speech is crystal clear to Whisper
+                arr8 = arr8 - float(np.mean(arr8))
+                peak = float(np.max(np.abs(arr8)))
+                if peak > 0.005:
+                    arr8 = np.clip(arr8 * min(12.0, 0.85 / peak), -1.0, 1.0)
                 arr16 = np.repeat(arr8, 2)
                 arr16[1:-1:2] = 0.5 * (arr8[:-1] + arr8[1:])
             elif pcm16_b64:
@@ -200,12 +205,16 @@ class SpiderSpine:
             model = self._get_whisper(cfg)
             try:
                 segs, _ = model.transcribe(arr16, language="en", vad_filter=True, beam_size=2)
-                return " ".join(s.text.strip() for s in segs).strip()
+                txt = " ".join(s.text.strip() for s in segs).strip()
+                if not txt:
+                    segs2, _ = model.transcribe(arr16, language="en", vad_filter=False, beam_size=3)
+                    txt = " ".join(s.text.strip() for s in segs2).strip()
+                return txt
             except RuntimeError:
                 cfg["whisper_device"] = "cpu"
                 self._whisper = None
                 model = self._get_whisper(cfg)
-                segs, _ = model.transcribe(arr16, language="en", vad_filter=True, beam_size=2)
+                segs, _ = model.transcribe(arr16, language="en", vad_filter=False, beam_size=2)
                 return " ".join(s.text.strip() for s in segs).strip()
 
         return await asyncio.to_thread(_work)
