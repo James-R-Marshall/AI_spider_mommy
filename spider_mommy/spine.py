@@ -128,6 +128,10 @@ class SpiderSpine:
         }
 
     # --- Vault ---
+    def list_vault_keys(self) -> dict[str, list[str]]:
+        v = load_vault()
+        return {ns: sorted(list(kv.keys())) for ns, kv in v.items() if isinstance(kv, dict) and kv}
+
     def get_kv_namespace(self, namespace: str) -> dict[str, str]:
         return dict(load_vault().get(namespace, {}))
 
@@ -135,6 +139,14 @@ class SpiderSpine:
         v = load_vault()
         v.setdefault(namespace, {})[key] = value
         save_vault(v)
+
+    def delete_kv(self, namespace: str, key: str) -> None:
+        v = load_vault()
+        if namespace in v and key in v[namespace]:
+            del v[namespace][key]
+            if not v[namespace]:
+                del v[namespace]
+            save_vault(v)
 
     # --- Event Bus ---
     def publish_event(self, source: str, kind: str, data: dict[str, Any]) -> dict[str, Any]:

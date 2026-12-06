@@ -141,6 +141,11 @@ async def api_synthesize(req: SynthesizeRequest) -> dict[str, Any]:
         raise HTTPException(500, str(e)) from e
 
 
+@app.get("/api/v1/vault-keys")
+async def api_vault_keys() -> dict[str, Any]:
+    return {"namespaces": spine.list_vault_keys()}
+
+
 @app.get("/api/v1/kv/{namespace}")
 async def api_kv_get(namespace: str) -> dict[str, Any]:
     return {"namespace": namespace, "values": spine.get_kv_namespace(namespace)}
@@ -150,6 +155,12 @@ async def api_kv_get(namespace: str) -> dict[str, Any]:
 async def api_kv_set(namespace: str, body: KvWriteRequest) -> dict[str, Any]:
     spine.set_kv(namespace, body.key, body.value)
     return {"ok": True, "namespace": namespace, "key": body.key}
+
+
+@app.delete("/api/v1/kv/{namespace}/{key}")
+async def api_kv_delete(namespace: str, key: str) -> dict[str, Any]:
+    spine.delete_kv(namespace, key)
+    return {"ok": True, "namespace": namespace, "key": key}
 
 
 @app.get("/api/v1/events")
