@@ -285,9 +285,24 @@ class ServiceSupervisor:
                     lf.flush()
 
         threading.Thread(target=_pump_logs, daemon=True).start()
+        self._expose_tailscale_tcp(port)
         await asyncio.sleep(0.8)
         await self.probe_health(sid)
         return self.status_for(sid)
+
+    def _expose_tailscale_tcp(self, port: int) -> None:
+        ts = shutil.which("tailscale") or r"C:\Program Files\Tailscale\tailscale.exe"
+        if Path(ts).is_file() or shutil.which("tailscale"):
+            try:
+                subprocess.run(
+                    [ts, "serve", "--bg", "--tcp", str(port), f"tcp://127.0.0.1:{port}"],
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=5,
+                    creationflags=CREATE_NO_WINDOW,
+                )
+            except Exception:
+                pass
 
     async def stop_service(self, sid: str, mark_desired: bool = True) -> dict[str, Any]:
         mp = self.procs.get(sid)
