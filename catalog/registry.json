@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "id": "cmf-vox-spiderling",
+      "name": "CMF Watch Vox Bridge",
+      "repo": "James-R-Marshall/cmf-vox-spiderling",
+      "category": "Wearables & Voice",
+      "description": "Push-to-Talk wrist voice agent & Android BLE Key-K Tailscale relay for CMF Watch Pro 2. Uses Spider Mommy's Whisper STT, Claude/Codex CLI AI Spine, and 8 kHz watch-speaker TTS.",
+      "default_port": 8795,
+      "capabilities": ["ai.chat", "speech.transcribe", "speech.synthesize", "kv.cmf_watch"]
+    }
+  ]
+}
