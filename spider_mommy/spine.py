@@ -296,15 +296,16 @@ class SpiderSpine:
         reply = ""
         if provider == "claude_cli":
             cli = self._find_claude_cli(cfg)
+            max_turns = str(int(cfg.get("claude_max_turns", 12)))
             proc = await asyncio.to_thread(
                 subprocess.run,
-                [cli, "-p", composed, "--max-turns", "1"],
+                [cli, "-p", composed, "--max-turns", max_turns],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=50,
+                timeout=90,
             )
             reply = (proc.stdout or "").strip()
             if not reply:

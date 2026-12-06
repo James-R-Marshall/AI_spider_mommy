@@ -86,6 +86,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "host": "0.0.0.0",
     "port": 8790,
     "default_provider": "claude_cli",
+    "claude_max_turns": 12,
     "whisper_model": "base.en",
     "whisper_device": "cpu",
     "claude_cli_path": "",
